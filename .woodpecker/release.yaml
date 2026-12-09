@@ -2,6 +2,12 @@
 # tag vX, push to main, publish to npm. Replaces .forgejo/workflows/publish.yml's `Bump version and publish` step
 # (its checks are in check.yaml).
 #
+# The package is `@spare-cycles/lsp-mcp-server`: this repository is a fork of ProfessioneIT/lsp-mcp-server, and the
+# unscoped npm name `lsp-mcp-server` is maintained by ivan.iraci. The first run under that name pushed the bump and tag
+# v1.1.29 and then got a 403 from npm, so the `credentials` step now also refuses a package the account does not
+# maintain (or an unpublished name outside the @spare-cycles scope) before `bump` pushes anything. Tag v1.1.29 carries the
+# unscoped name and is never published; the first scoped publish is the next bump.
+#
 # What differs from the Forgejo job. It bumped, tagged, pushed and then published from one step holding both the
 # repository token and NPM_TOKEN, with npm's lifecycle scripts running. The npm account now requires 2FA, so
 # publishing takes a one-time code, and the steps are split so that each sees only what it needs:
@@ -14,7 +20,7 @@
 #   publish  npm_token (granular token that does not bypass 2FA) and npm_totp_uri (the account's otpauth URI):
 #            npm-publish.sh uploads the tarball with a code that totp.py makes immediately before `npm publish`.
 #            No package or dependency code runs there, and nothing is printed.
-# All three secrets are org-level (events push and manual); `npm_token` expires on 2027-03-09: re-create it then.
+# All three secrets are repo-level on this repository (events push and manual); `npm_token` expires on 2027-03-09: re-create it then.
 #
 # Idempotent: a pipeline whose commit is no longer main's tip does not bump (the newer push does), and the pack step
 # publishes the newest tag npm lacks, so re-running a pipeline that bumped but failed to publish publishes that
