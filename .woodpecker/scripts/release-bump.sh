@@ -6,9 +6,10 @@
 #   - PUBLISH_ONLY is set (the recovery run only publishes),
 #   - the commit is not the tip of main (a newer push has its own pipeline, and this push could not fast-forward),
 #   - the commit is itself a bump commit.
-# The bump starts from the higher of package.json's version and the newest vX.Y.Z tag: an earlier run (the Forgejo job)
-# can tag and publish and still fail to push its bump commit, leaving package.json behind the tags (it was: main at 1.1.27,
-# tag v1.1.28, npm 1.1.28). An existing tag for the new version is still an error.
+# The bump starts from the highest of package.json's version, the newest vX.Y.Z tag and the version npm has published:
+# the Forgejo job published and tagged on Forgejo and sometimes never pushed its bump commit, so package.json can sit behind
+# the registry (it did: main at 1.1.27, npm at 1.1.28), and a bump from package.json alone would aim at a version npm
+# already holds. An existing tag for the new version is still an error.
 # A DRY_RUN run does everything locally and checks write access with `git push --dry-run`.
 set -euo pipefail
 . .woodpecker/scripts/lib.sh
@@ -40,10 +41,13 @@ fi
 g config user.name "woodpecker-ci"
 g config user.email "woodpecker@spare-cycles"
 current="$(node -p "require('./package.json').version")"
+name="$(node -p "require('./package.json').name")"
 newest_tag="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
-if [ -n "$newest_tag" ] && [ "$(printf '%s\n%s\n' "$current" "${newest_tag#v}" | sort -V | tail -n 1)" != "$current" ]; then
-  echo "package.json is at $current, behind the newest tag $newest_tag: bumping from the tag"
-  current="${newest_tag#v}"
+published="$(npm view "$name" version 2>/dev/null || true)"
+base="$(printf '%s\n' "$current" "${newest_tag#v}" "$published" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+if [ "$base" != "$current" ]; then
+  echo "package.json is at $current; the newest tag is ${newest_tag:-none} and npm has ${published:-nothing}: bumping from $base"
+  current="$base"
   npm version "$current" --no-git-tag-version --allow-same-version --ignore-scripts >/dev/null
 fi
 npm version patch --no-git-tag-version --ignore-scripts >/dev/null
