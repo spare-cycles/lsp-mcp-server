@@ -5,6 +5,9 @@
 # What differs from the Forgejo job. It bumped, tagged, pushed and then published from one step holding both the
 # repository token and NPM_TOKEN, with npm's lifecycle scripts running. The npm account now requires 2FA, so
 # publishing takes a one-time code, and the steps are split so that each sees only what it needs:
+#   credentials  npm_token and npm_totp_uri: npm-publish.sh --check proves both with a real read (`npm whoami`, and
+#            `npm token list` with a fresh code) BEFORE bump pushes anything, so a bad credential never leaves a tag
+#            with no package. npm's `--dry-run` accepts a bogus token, so it proves nothing.
 #   bump     `release_token` (org secret: contents write): release-bump.sh bumps with `npm version --ignore-scripts`,
 #            commits (the subject keeps `[skip ci]`, which Woodpecker honours), tags and pushes both atomically.
 #   pack     no secret: npm-pack.sh packs the newest vX.Y.Z tag on origin/main when npm lacks that version.
@@ -45,6 +48,16 @@ clone:
       tags: true
 
 steps:
+  - name: credentials
+    image: *node_image
+    environment:
+      NPM_TOKEN:
+        from_secret: npm_token
+      NPM_TOTP_URI:
+        from_secret: npm_totp_uri
+    commands:
+      - bash .woodpecker/scripts/npm-publish.sh --check
+
   - name: bump
     image: *node_image
     environment:

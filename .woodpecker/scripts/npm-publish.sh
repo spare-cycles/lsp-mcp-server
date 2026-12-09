@@ -6,13 +6,17 @@
 # Both credentials are checked before anything is uploaded: `npm whoami` proves npm_token, and `npm token list` with a
 # fresh code proves the 2FA seed in npm_totp_uri (it needs a valid code and changes nothing). A bad credential fails here,
 # naming the secret, instead of at the end of a release.
+#   npm-publish.sh --check      credentials only: runs before the bump pushes a commit and a tag, so a bad credential
+#                               fails the release before anything is pushed
 #   npm-publish.sh [--dry-run]
 set -euo pipefail
 : "${NPM_TOKEN:?NPM_TOKEN is empty}"
 : "${NPM_TOTP_URI:?NPM_TOTP_URI is empty}"
 out="$CI_WORKSPACE/.ci"
 dry=()
+check_only=false
 [ "${1:-}" != --dry-run ] || dry=(--dry-run)
+[ "${1:-}" != --check ] || check_only=true
 
 userconfig="$(mktemp)"
 trap 'rm -f "$userconfig"' EXIT
@@ -27,6 +31,7 @@ if ! npm token list --userconfig "$userconfig" --otp "$(totp)" >/dev/null 2>&1; 
   echo "FATAL: npm rejected the one-time code made from the npm_totp_uri secret (npm token list failed): the seed is wrong or the token cannot list tokens" >&2
   exit 1
 fi
+$check_only && { echo "credentials ok"; exit 0; }
 [ -f "$out/package.tgz" ] || { echo "credentials ok; no .ci/package.tgz: nothing to publish"; exit 0; }
 # npm accepts a one-time code once, and the seed check above just used this window's: wait for the next window.
 sleep "$((30 - $(date +%s) % 30 + 1))"
