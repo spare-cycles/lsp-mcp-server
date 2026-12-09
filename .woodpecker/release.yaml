@@ -1,0 +1,96 @@
+# On each push to main, after the checks pass: bump the patch version, commit `chore: bump version to X [skip ci]`,
+# tag vX, push to main, publish to npm. Replaces .forgejo/workflows/publish.yml's `Bump version and publish` step
+# (its checks are in check.yaml).
+#
+# What differs from the Forgejo job. It bumped, tagged, pushed and then published from one step holding both the
+# repository token and NPM_TOKEN, with npm's lifecycle scripts running. The npm account now requires 2FA, so
+# publishing takes a one-time code, and the steps are split so that each sees only what it needs:
+#   credentials  npm_token and npm_totp_uri: npm-publish.sh --check proves both with a real read (`npm whoami`, and
+#            `npm token list` with a fresh code) BEFORE bump pushes anything, so a bad credential never leaves a tag
+#            with no package. npm's `--dry-run` accepts a bogus token, so it proves nothing.
+#   bump     `release_token` (org secret: contents write): release-bump.sh bumps with `npm version --ignore-scripts`,
+#            commits (the subject keeps `[skip ci]`, which Woodpecker honours), tags and pushes both atomically.
+#   pack     no secret: npm-pack.sh packs the newest vX.Y.Z tag on origin/main when npm lacks that version.
+#   publish  npm_token (granular token that does not bypass 2FA) and npm_totp_uri (the account's otpauth URI):
+#            npm-publish.sh uploads the tarball with a code that totp.py makes immediately before `npm publish`.
+#            No package or dependency code runs there, and nothing is printed.
+# All three secrets are org-level (events push and manual); `npm_token` expires on 2027-03-09: re-create it then.
+#
+# Idempotent: a pipeline whose commit is no longer main's tip does not bump (the newer push does), and the pack step
+# publishes the newest tag npm lacks, so re-running a pipeline that bumped but failed to publish publishes that
+# version instead of bumping again. When such a pipeline cannot be re-run, start a manual run on main with
+# PUBLISH_ONLY=1: no bump, publishes the newest tag if the registry lacks it.
+# A manual run with DRY_RUN=1, on any branch, bumps and commits locally, checks release_token's write access with
+# `git push --dry-run --atomic`, then packs a throwaway 0.0.0-dryrun.<n> version and runs a real `npm publish --dry-run`
+# with real credentials (npm whoami and a real one-time code): nothing is pushed or published.
+#
+# Provenance is not used: the old job published without it, and npm refuses it on Woodpecker.
+# Woodpecker runs the workflows of a commit in parallel: depends_on keeps a red tree from being published (the old
+# job ran the checks first in the same job).
+#
+# The clone takes full history and tags: pack finds the newest tag and builds a worktree of it.
+when:
+  - event: push
+    branch: main
+  - event: manual
+
+depends_on: [check]
+
+variables:
+  - &node_image "node:22-bookworm"
+
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      partial: false
+      depth: 0
+      tags: true
+
+steps:
+  - name: credentials
+    image: *node_image
+    environment:
+      NPM_TOKEN:
+        from_secret: npm_token
+      NPM_TOTP_URI:
+        from_secret: npm_totp_uri
+    commands:
+      - bash .woodpecker/scripts/npm-publish.sh --check
+
+  - name: bump
+    image: *node_image
+    environment:
+      GH_TOKEN:
+        from_secret: release_token
+    commands:
+      - bash .woodpecker/scripts/release-bump.sh
+
+  - name: pack
+    image: *node_image
+    commands:
+      - |-
+        set -eu
+        if [ -n "$${PUBLISH_ONLY:-}" ] && [ "$CI_COMMIT_BRANCH" != main ]; then
+          echo "FATAL: PUBLISH_ONLY runs on branch main" >&2
+          exit 1
+        fi
+        case "$${DRY_RUN:-}" in
+          ''|0|false) bash .woodpecker/scripts/npm-pack.sh ;;
+          *) bash .woodpecker/scripts/npm-pack.sh --dry-run ;;
+        esac
+
+  - name: publish
+    image: *node_image
+    environment:
+      NPM_TOKEN:
+        from_secret: npm_token
+      NPM_TOTP_URI:
+        from_secret: npm_totp_uri
+    commands:
+      - |-
+        set -eu
+        case "$${DRY_RUN:-}" in
+          ''|0|false) bash .woodpecker/scripts/npm-publish.sh ;;
+          *) bash .woodpecker/scripts/npm-publish.sh --dry-run ;;
+        esac

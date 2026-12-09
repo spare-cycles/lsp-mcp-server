@@ -29,7 +29,7 @@ npx @modelcontextprotocol/inspector node dist/index.js   # Interactive MCP testi
 
 ## Release
 
-Every push to `main` triggers `.forgejo/workflows/publish.yml`: `npm test`, `npm run typecheck`, `npm run test:integration` (including the build), then an automatic patch bump, a `vX.Y.Z` tag, a `chore: bump version ... [skip ci]` commit, and `npm publish`. Do not bump the version manually. Lint is not run in CI, so run it locally.
+CI is Woodpecker. `.woodpecker/check.yaml` runs `npm test`, `npm run typecheck` and `npm run test:integration` (including the build) on every pull request and push to `main`. After it passes on `main`, `.woodpecker/release.yaml` bumps the patch version, commits `chore: bump version ... [skip ci]`, tags `vX.Y.Z`, pushes, and publishes to npm (secrets and recovery: its header comment). Do not bump the version manually. Lint is not run in CI, so run it locally.
 
 ## Architecture
 

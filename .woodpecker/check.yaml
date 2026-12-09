@@ -1,0 +1,39 @@
+# The gate on every pull request and on each push to main: unit tests, typecheck and the MCP integration suite
+# (which builds first). Replaces the checks of .forgejo/workflows/publish.yml; the version bump and publish are in
+# release.yaml, which waits for this workflow. Node 22 where the Forgejo job used Node 20. Lint stays out of CI, as
+# before.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+  - event: manual
+
+variables:
+  - &node_image "node:22-bookworm"
+
+steps:
+  - name: install
+    image: *node_image
+    commands:
+      - npm ci
+
+  - name: tests
+    image: *node_image
+    when:
+      - status: [success, failure]
+    commands:
+      - npm test
+
+  - name: typecheck
+    image: *node_image
+    when:
+      - status: [success, failure]
+    commands:
+      - npm run typecheck
+
+  - name: integration tests
+    image: *node_image
+    when:
+      - status: [success, failure]
+    commands:
+      - npm run test:integration
