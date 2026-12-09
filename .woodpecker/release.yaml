@@ -1,10 +1,12 @@
-# MANUAL ONLY. spare-cycles/lsp-mcp-server is a fork of ProfessioneIT/lsp-mcp-server, and the npm package `lsp-mcp-server`
-# is maintained by ivan.iraci, not by the account behind npm_token: the first run on a push to main pushed the bump and
-# tag v1.1.29, then npm answered 403 to the publish. A push no longer releases; a person starts a run once the package
-# name or scope this fork publishes under is decided (the `credentials` step refuses a package the account does not maintain).
+# On each push to main, after the checks pass: bump the patch version, commit `chore: bump version to X [skip ci]`,
+# tag vX, push to main, publish to npm. Replaces .forgejo/workflows/publish.yml's `Bump version and publish` step
+# (its checks are in check.yaml).
 #
-# Manual run on main: bump the patch version, commit `chore: bump version to X [skip ci]`, tag vX, push to main, publish
-# to npm. Replaces .forgejo/workflows/publish.yml's `Bump version and publish` step (its checks are in check.yaml).
+# The package is `@spare-cycles/lsp-mcp-server`: this repository is a fork of ProfessioneIT/lsp-mcp-server, and the
+# unscoped npm name `lsp-mcp-server` is maintained by ivan.iraci. The first run under that name pushed the bump and tag
+# v1.1.29 and then got a 403 from npm, so the `credentials` step now also refuses a package the account does not
+# maintain (or an unpublished name outside the @spare-cycles scope) before `bump` pushes anything. Tag v1.1.29 carries the
+# unscoped name and is never published; the first scoped publish is the next bump.
 #
 # What differs from the Forgejo job. It bumped, tagged, pushed and then published from one step holding both the
 # repository token and NPM_TOKEN, with npm's lifecycle scripts running. The npm account now requires 2FA, so
@@ -34,6 +36,8 @@
 #
 # The clone takes full history and tags: pack finds the newest tag and builds a worktree of it.
 when:
+  - event: push
+    branch: main
   - event: manual
 
 depends_on: [check]

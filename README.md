@@ -110,10 +110,10 @@ cd jls && ./scripts/build.sh
 **From npm:**
 
 ```bash
-npm install -g lsp-mcp-server
+npm install -g @spare-cycles/lsp-mcp-server
 ```
 
-This puts an `lsp-mcp-server` command on your PATH. You can also skip the install and run it with `npx -y lsp-mcp-server`.
+This puts an `lsp-mcp-server` command on your PATH. You can also skip the install and run it with `npx -y @spare-cycles/lsp-mcp-server`. The package is published under the `@spare-cycles` scope: the unscoped name `lsp-mcp-server` on npm belongs to the upstream project.
 
 **From source:**
 
@@ -156,7 +156,7 @@ codex mcp add lsp -- node "$(pwd)/dist/index.js"
 codex mcp get lsp
 ```
 
-After a global npm installation, use `codex mcp add lsp -- lsp-mcp-server`. To run the published npm version without installing globally, use `codex mcp add lsp -- npx -y lsp-mcp-server`. Use the local executable when testing unpublished changes.
+After a global npm installation, use `codex mcp add lsp -- lsp-mcp-server`. To run the published npm version without installing globally, use `codex mcp add lsp -- npx -y @spare-cycles/lsp-mcp-server`. Use the local executable when testing unpublished changes.
 
 Restart Codex or reload the IDE extension, then use `/mcp` to check the connection. Ask Codex to run `lsp_server_status` or query a source file with `lsp_hover`. File tools auto-start the appropriate language server by default; a status call is only needed for troubleshooting.
 
@@ -241,7 +241,7 @@ Create or edit the `.mcp.json` file in your home directory:
   "mcpServers": {
     "lsp": {
       "command": "npx",
-      "args": ["-y", "lsp-mcp-server"]
+      "args": ["-y", "@spare-cycles/lsp-mcp-server"]
     }
   }
 }

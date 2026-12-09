@@ -29,11 +29,18 @@ if ! npm whoami --userconfig "$userconfig" >/dev/null 2>&1; then
 fi
 name="$(node -p "require('./package.json').name")"
 me="$(npm whoami --userconfig "$userconfig")"
-if npm view "$name" name >/dev/null 2>&1 && ! npm view "$name" maintainers --json | node -e '
-  const m = JSON.parse(require("fs").readFileSync(0, "utf8")); const l = Array.isArray(m) ? m : [m];
-  process.exit(l.some((x) => String(x).split(" ")[0] === process.argv[1]) ? 0 : 1);' "$me"; then
-  echo "FATAL: npm account $me is not a maintainer of $name (maintainers: $(npm view "$name" maintainers | tr '\n' ' ')): npm would answer 403 to the publish, after the bump pushed a commit and a tag" >&2
-  exit 1
+if npm view "$name" name >/dev/null 2>&1; then
+  if ! npm view "$name" maintainers --json | node -e '
+    const m = JSON.parse(require("fs").readFileSync(0, "utf8")); const l = Array.isArray(m) ? m : [m];
+    process.exit(l.some((x) => String(x).split(" ")[0] === process.argv[1]) ? 0 : 1);' "$me"; then
+    echo "FATAL: npm account $me is not a maintainer of $name (maintainers: $(npm view "$name" maintainers | tr '\n' ' ')): npm would answer 403 to the publish, after the bump pushed a commit and a tag" >&2
+    exit 1
+  fi
+else
+  case "$name" in
+    @spare-cycles/*) ;;
+    *) echo "FATAL: $name is not on npm yet and is not in the @spare-cycles scope: publishing it would claim a name that is not ours" >&2; exit 1 ;;
+  esac
 fi
 if ! npm token list --userconfig "$userconfig" --otp "$(totp)" >/dev/null 2>&1; then
   echo "FATAL: npm rejected the one-time code made from the npm_totp_uri secret (npm token list failed): the seed is wrong or the token cannot list tokens" >&2

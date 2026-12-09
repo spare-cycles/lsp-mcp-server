@@ -1,5 +1,5 @@
 {
-  "name": "lsp-mcp-server",
+  "name": "@spare-cycles/lsp-mcp-server",
   "version": "1.1.29",
   "description": "MCP server bridging Codex, Claude Code, and other MCP clients to Language Server Protocol servers",
   "type": "module",
@@ -13,6 +13,9 @@
     "SKILL.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ProfessioneIT/lsp-mcp-server.git"
