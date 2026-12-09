@@ -8,7 +8,7 @@ Tests live in `tests/unit/` and `tests/acceptance/`, with mock servers in `tests
 
 ## Build, Test, and Development Commands
 
-Use Node.js 20, matching CI, and npm:
+Use Node.js 22, matching CI, and npm:
 
 - `npm ci`: install locked dependencies; the prepare hook also builds.
 - `npm run build`: compile TypeScript into `dist/`.
